@@ -1,0 +1,109 @@
+<!-- This script defines the scoreboard that will be visible to the audience.
+ Since everything is defined in operator.html, you shouldn't have to do anything besides open this.
+ (Unless you want to change how things are displayed) -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Roller Derby Scoreboard</title>
+<style>
+  body {
+    background: #000;
+    color: #fff;
+    font-family: "Arial Black", sans-serif;
+    text-align: center;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  .container {
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-start; /* align to top area */
+    height: 75vh;
+    padding-top: 5vh; /* move everything higher, fit to projector screen */
+  }
+
+  .team {
+    width: 40%;
+  }
+
+  h2 {
+    font-size: 3.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .score {
+    font-size: 10rem;
+    margin: 0.5rem 0 1rem 0;
+  }
+
+  .clocks {
+    position: absolute;
+    bottom: 5%;
+    width: 100%;
+    font-size: 3.8rem; /* increased for better visibility */
+    line-height: 1.6;
+  }
+
+  #periodClock {
+    font-size: 5rem;
+    margin-bottom: 0.3em;
+  }
+
+  #jamClock {
+    font-size: 5rem;
+  }
+
+  #jamNumber {
+    font-size: 3rem;
+    margin-top: 0.4em;
+    opacity: 0.85;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="team">
+    <h2 id="teamAName">Team A</h2> <!-- Team A = Home/high seed-->
+    <div class="score" id="scoreA">0</div>
+  </div>
+  <div class="team">
+    <h2 id="teamBName">Team B</h2> <!-- Team B = Away/low seed-->
+    <div class="score" id="scoreB">0</div>
+  </div>
+</div>
+
+<div class="clocks">
+  <div id="periodClock">Period: 30:00</div>
+  <div id="jamClock">Jam: 02:00</div>
+  <div id="jamNumber">Jam Number: 1</div>
+</div>
+
+<script>
+/* Fetch inputs and update from operator.html */
+const channel = new BroadcastChannel('derby_scoreboard');
+
+channel.onmessage = (event) => {
+  const data = event.data;
+  if (data.type !== 'update') return;
+
+  document.getElementById('teamAName').textContent = data.teamAName;
+  document.getElementById('teamBName').textContent = data.teamBName;
+  document.getElementById('scoreA').textContent = data.scoreA;
+  document.getElementById('scoreB').textContent = data.scoreB;
+  document.getElementById('periodClock').textContent = 'Period: ' + data.periodClock;
+
+  let jamDisplay;
+  if (data.jamClock.startsWith('Line-up') || data.jamClock.includes('TIMEOUT')) {
+    jamDisplay = data.jamClock;
+  } else {
+    jamDisplay = 'Jam: ' + data.jamClock;
+  }
+  document.getElementById('jamClock').textContent = jamDisplay;
+  document.getElementById('jamNumber').textContent = 'Jam Number: ' + data.jamNumber;
+};
+</script>
+</body>
+</html>

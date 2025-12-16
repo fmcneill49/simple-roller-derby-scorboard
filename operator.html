@@ -1,0 +1,610 @@
+<!-- This script defines the operator panel
+ All the defaults are WFTDA standard timings,
+ but if you want to run something weird, change the timings in this script.
+ They have been indicated with comments. -->
+ 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Operator Panel</title>
+<style>
+  body {
+    background: #222;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    padding: 20px;
+    margin: 0;
+  }
+  .top-bar {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .top-bar label {
+    font-size: 1.2rem;
+    margin: 0 10px;
+  }
+  .top-bar input {
+    font-size: 1.2rem;
+    width: 120px;
+    padding: 5px;
+    margin-left: 5px;
+  }
+  .top-bar button {
+    font-size: 1.2rem;
+    margin-left: 10px;
+    padding: 5px 15px;
+  }
+  .container {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 20px;
+  }
+  .column {
+    display: flex;
+    flex-direction: column;
+    width: 48%;
+    align-items: center;
+  }
+  .team, .clock-section, .manual-override {
+    background: #333;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  h2 {
+    font-size: 2rem;
+    margin: 0 0 10px 0;
+  }
+  .score {
+    font-size: 3rem;
+    margin: 10px 0;
+  }
+  button {
+    font-size: 1.5rem;
+    margin: 5px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #444;
+    color: #fff;
+    cursor: pointer;
+  }
+  .go-to {
+    background: #333;
+    border-radius: 10px;
+    padding: 15px;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+</style>
+</head>
+<body>
+
+<!-- Team Name Inputs -->
+<!-- Team A refers to the Home team/High seed, Team B the Away/low seed -->
+<div class="top-bar">
+  <label>Team A Name: <input id="teamANameInput" value="Team A"></label>
+  <label>Team B Name: <input id="teamBNameInput" value="Team B"></label>
+  <button onclick="updateNames()">Set Names</button>
+</div>
+
+<div class="container">
+  <!-- Left column
+   Contains home team score and clocks -->
+  <div class="column">
+    <div class="team" id="teamA">
+      <h2 id="teamAName">Team A</h2>
+      <div class="score" id="scoreA">0</div>
+      <button onclick="addPoints('A',1)">+1</button>
+      <button onclick="addPoints('A',2)">+2</button>
+      <button onclick="addPoints('A',3)">+3</button>
+      <button onclick="addPoints('A',4)">+4</button>
+      <button onclick="addPoints('A',-1)">-1</button>
+    </div>
+
+    <div class="clock-section">
+      <h2>Period Clock</h2>
+      <div id="periodClock">30:00</div>
+      <button id="periodBtn" onclick="togglePeriodClock()">Start Period</button>
+      <button onclick="resetPeriodClock()">Reset</button>
+    </div>
+
+    <div class="clock-section">
+      <h2>Jam Clock</h2>
+      <div id="jamClock">02:00</div>
+      <button onclick="toggleJamClock()">Start / End Jam</button>
+      <button onclick="resetJamClock()">Reset</button>
+    </div>
+  </div>
+
+  <!-- Right column
+   Contains away team score and manual override for clocks and score-->
+  <div class="column">
+    <div class="team" id="teamB">
+      <h2 id="teamBName">Team B</h2>
+      <div class="score" id="scoreB">0</div>
+      <button onclick="addPoints('B',1)">+1</button>
+      <button onclick="addPoints('B',2)">+2</button>
+      <button onclick="addPoints('B',3)">+3</button>
+      <button onclick="addPoints('B',4)">+4</button>
+      <button onclick="addPoints('B',-1)">-1</button>
+    </div>
+
+    <div class="manual-override">
+      <h2>Manual Override</h2>
+
+      <!-- Period Clock Override 
+       Use this if the scoreboard and Jam Timer's clocks get out of sync
+       WFTDA rules treat the Jam Timer's clock as the authority,
+       so the scoreboard should be corrected to this -->
+      <div>
+        <label>Period Clock:</label><br>
+        <input type="number" id="overrideMinutes" placeholder="Minutes" min="0" max="59" style="width:80px;">
+        <input type="number" id="overrideSeconds" placeholder="Seconds" min="0" max="59" style="width:80px;">
+        <br>
+        <button onclick="confirmPeriodOverride()">Confirm Clock Override</button>
+      </div>
+
+      <hr style="margin:15px 0; border: none; border-top: 1px solid #555; width:80%;">
+
+      <!-- Jam Number Override 
+       Usually not needed, but nice to have the option if something goes horribly wrong 
+       That's derby! ¯\_(ツ)_/¯-->
+      <div>
+        <label>Jam Number:</label><br>
+        <input type="number" id="overrideJamNumber" placeholder="Jam #" min="1" style="width:80px;">
+        <br>
+        <button onclick="confirmJamNumberOverride()">Confirm Jam Override</button>
+      </div>
+    </div>
+
+    <div class="manual-override">
+      <!-- Set your intermission time in minutes at the start of the game-->
+      <h2>Intermission</h2>
+      <div>
+        <label>Minutes: <input type="number" id="intermissionMinutes" min="0" max="59" value="10"></label>
+        <button onclick="startIntermission()">Start Intermission</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Go-To Section 
+ Contains timeout functionalities,
+ and gives the option to go automatically to start a lineup, 5s, and jam start
+ Means you can react to the jam timer's shouting with a single click :)
+ Also the dreaded overtime button. But we don't talk about that.-->
+<div class="go-to">
+  <h2>Go to:</h2>
+  <button onclick="teamTimeout()">Team Timeout</button>
+  <button onclick="officialTimeout()">Official Timeout / Review</button>
+  <button onclick="startOvertime()">Overtime Jam</button>
+  <button onclick="startFrom30s()">30s</button>
+  <button onclick="startFrom5s()">5s</button>
+  <button onclick="startFrom2min()">2 mins</button>
+</div>
+
+<script>
+const channel = new BroadcastChannel('derby_scoreboard');
+let scoreA = 0, scoreB = 0;
+let teamAName = 'Team A', teamBName = 'Team B';
+
+/* This is set up for a standard 30 minute period, converted to seconds.
+If you're running something unconventional, change the next line*/
+let periodTime = 30 * 60;
+let periodRunning = false;
+let periodInterval;
+/* Again, the standard 2 minute jam, converted to seconds. 
+Change the next line to do something weird :) */
+let jamTime = 2 * 60;
+let jamInterval = null;
+let jamRunning = false;
+let inLineup = false;
+let timeout = false;
+let officialTimeoutActive = false;
+let mode = "normal";
+let jamNumber = 0;
+
+function updateDisplay() {
+  let jamText;
+  if (timeout) jamText = "TIMEOUT";
+  else if (officialTimeoutActive) jamText = "OFFICIAL TIMEOUT";
+  else if (inLineup && typeof lineupTimeGlobal === "number") jamText = `Line-up: ${lineupTimeGlobal}`;
+  else jamText = formatTime(jamTime);
+
+  document.getElementById('scoreA').textContent = scoreA;
+  document.getElementById('scoreB').textContent = scoreB;
+  document.getElementById('periodClock').textContent = formatTime(periodTime);
+  document.getElementById('jamClock').textContent = jamText;
+
+  channel.postMessage({
+    type: 'update',
+    scoreA, scoreB,
+    periodClock: formatTime(periodTime),
+    jamClock: jamText,
+    jamNumber,
+    teamAName, teamBName
+  });
+}
+
+function addPoints(team, points) {
+  if (team === 'A') scoreA += points;
+  else scoreB += points;
+  updateDisplay();
+}
+
+function updateNames() {
+  teamAName = document.getElementById('teamANameInput').value;
+  teamBName = document.getElementById('teamBNameInput').value;
+  document.getElementById('teamAName').textContent = teamAName;
+  document.getElementById('teamBName').textContent = teamBName;
+  updateDisplay();
+}
+
+function formatTime(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+/* Central management for the clocks. */
+function beginJam() {
+  clearInterval(jamInterval);
+  if (jamTime === 2 * 60) jamNumber++;
+
+  jamRunning = true;
+  inLineup = false;
+  updateDisplay();
+
+  jamInterval = setInterval(() => {
+    if (jamTime > 0) {
+      jamTime--;
+      updateDisplay();
+    } else {
+      clearInterval(jamInterval);
+      jamRunning = false;
+      if (mode === "normal") startLineup();
+      else if (mode === "lineup_after_timeout") { mode = "normal"; startLineup(); }
+      else if (overtimeActive) startOvertimeLineup();
+      else startLineup();
+    }
+  }, 1000);
+}
+
+/* Period Clock control */
+function togglePeriodClock() {
+  const btn = document.getElementById("periodBtn");
+  if (!periodRunning && periodTime === 30 * 60) {
+    periodRunning = true;
+    btn.textContent = "Pause Period";
+    periodInterval = setInterval(() => {
+      if (periodTime > 0) { periodTime--; updateDisplay(); }
+      else { clearInterval(periodInterval); periodRunning = false; btn.textContent = "Start Period"; }
+    }, 1000);
+    if (!jamRunning && !inLineup && !timeout && !officialTimeoutActive) startLineup();
+  } else if (periodRunning) {
+    clearInterval(periodInterval);
+    periodRunning = false;
+    btn.textContent = "Resume Period";
+  } else {
+    periodRunning = true;
+    btn.textContent = "Pause Period";
+    periodInterval = setInterval(() => {
+      if (periodTime > 0) { periodTime--; updateDisplay(); }
+      else { clearInterval(periodInterval); periodRunning = false; btn.textContent = "Start Period"; }
+    }, 1000);
+  }
+}
+
+function resetPeriodClock() {
+  clearInterval(periodInterval);
+  periodRunning = false;
+  periodTime = 30 * 60;
+  jamNumber = 0;
+  updateDisplay();
+}
+
+/* Controls the lineup, jam, lineup... cycle*/
+let lineupTimeGlobal = null;
+
+function toggleJamClock() {
+  if (timeout || officialTimeoutActive) return;
+  if (jamRunning) {
+    clearInterval(jamInterval);
+    jamRunning = false;
+    startLineup();
+    return;
+  }
+  if (inLineup) {
+    clearInterval(jamInterval);
+    inLineup = false;
+    jamTime = 2 * 60;
+  }
+  beginJam();
+}
+
+function startLineup() {
+  inLineup = true;
+  let lineupTime = 30;
+  lineupTimeGlobal = lineupTime;
+  updateDisplay();
+
+  clearInterval(jamInterval);
+  jamInterval = setInterval(() => {
+    if (timeout || officialTimeoutActive) { clearInterval(jamInterval); return; }
+    if (lineupTime > 0) {
+      lineupTime--;
+      lineupTimeGlobal = lineupTime;
+      updateDisplay();
+    } else {
+      clearInterval(jamInterval);
+      inLineup = false;
+      lineupTimeGlobal = null;
+      jamTime = 2 * 60;
+      if (mode === "timeout" || mode === "official") mode = "lineup_after_timeout";
+      beginJam();
+    }
+  }, 1000);
+}
+
+function resetJamClock() {
+  clearInterval(jamInterval);
+  jamRunning = false;
+  inLineup = false;
+  timeout = false;
+  officialTimeoutActive = false;
+  jamTime = 2 * 60;
+  mode = "normal";
+  updateDisplay();
+}
+
+/* Timeout section
+Team timeout: 1 minute, clock counts down.*/
+function teamTimeout() {
+  if (timeout || officialTimeoutActive) return;
+  timeout = true; mode = "timeout";
+  clearInterval(jamInterval);
+  jamRunning = false; inLineup = false;
+  if (periodRunning) togglePeriodClock();
+  let timeoutTime = 60; /* <- Length of team timeout defined here */
+  document.getElementById('jamClock').textContent = `TIMEOUT: ${timeoutTime}`;
+  channel.postMessage({ type:'update', scoreA, scoreB, periodClock: formatTime(periodTime), jamClock:`TIMEOUT: ${timeoutTime}`, teamAName, teamBName });
+  jamInterval = setInterval(() => {
+    if (timeoutTime > 0) {
+      timeoutTime--;
+      document.getElementById('jamClock').textContent = `TIMEOUT: ${timeoutTime}`;
+      channel.postMessage({ type:'update', scoreA, scoreB, periodClock: formatTime(periodTime), jamClock:`TIMEOUT: ${timeoutTime}`, teamAName, teamBName });
+    } else {
+      clearInterval(jamInterval);
+      timeout = false;
+      togglePeriodClock();
+      startLineup();
+    }
+  }, 1000);
+}
+
+/* Official Timeout: Undefined length, clock counts up
+The button on the operator panel says OTO, but Official Reviews are definied the same way in WFTDA rules
+So this section controls both. */
+function officialTimeout() {
+  if (!officialTimeoutActive) {
+    clearInterval(jamInterval);
+    jamRunning = false;
+    inLineup = false;
+    timeout = false;
+    officialTimeoutActive = true;
+    mode = "official";
+    if (periodRunning) togglePeriodClock();
+    let officialTime = 0;
+    document.getElementById('jamClock').textContent = `OFFICIAL TIMEOUT: 0:00`;
+    jamInterval = setInterval(() => {
+      officialTime++;
+      const formatted = formatTime(officialTime);
+      document.getElementById('jamClock').textContent = `OFFICIAL TIMEOUT: ${formatted}`;
+      channel.postMessage({ type:'update', scoreA, scoreB, periodClock: formatTime(periodTime), jamClock:`OFFICIAL TIMEOUT: ${formatted}`, teamAName, teamBName });
+    }, 1000);
+  } else {
+    clearInterval(jamInterval);
+    officialTimeoutActive = false;
+    togglePeriodClock();
+    startLineup();
+  }
+}
+
+/* Overtime/The word you're not allowed to say
+Cycles a 2 minute jam, 1 minute lineup as per WFTDA rules indefinitely until interrupted */
+let overtimeActive = false;
+let overtimeReady = false;
+
+function startOvertime() {
+  if (!overtimeReady && !overtimeActive) {
+    clearInterval(jamInterval);
+    clearInterval(periodInterval);
+    jamRunning = false; inLineup = false; timeout = false; officialTimeoutActive = false;
+    periodRunning = false;
+    periodTime = 0;
+    document.getElementById('periodClock').textContent = '00:00';
+    overtimeReady = true;
+    overtimeActive = true;
+    jamTime = 2 * 60; /* <- Define Jam length here, default 2 minutes */
+    updateDisplay();
+    document.getElementById('jamClock').textContent = 'Overtime Ready';
+    channel.postMessage({ type:'update', scoreA, scoreB, periodClock:'00:00', jamClock:'Overtime Ready', jamNumber, teamAName, teamBName });
+    return;
+  }
+  if (overtimeReady && overtimeActive) {
+    overtimeReady = false;
+    jamTime = 2 * 60; /* <- Define Jam length here, default 2 minutes */
+    beginJam();
+  }
+}
+
+function startOvertimeLineup() {
+  inLineup = true;
+  let lineupTime = 60; /* <- Define linup length here, default 1 minute */
+  lineupTimeGlobal = lineupTime;
+  updateDisplay();
+  clearInterval(jamInterval);
+  jamInterval = setInterval(() => {
+    if (timeout || officialTimeoutActive) { clearInterval(jamInterval); return; }
+    if (lineupTime > 0) {
+      lineupTime--;
+      lineupTimeGlobal = lineupTime;
+      updateDisplay();
+    } else {
+      clearInterval(jamInterval);
+      inLineup = false;
+      jamTime = 2 * 60; /* <- Define Jam length here, default 2 minutes */
+      beginJam();
+    }
+  }, 1000);
+}
+
+/* Go-To sections for timing: 
+Go immediately to 30 lineup, and begin cycling 30s, 2 minutes*/
+function startFrom30s() {
+  clearInterval(jamInterval);
+  jamRunning = false; inLineup = true;
+  timeout = false; officialTimeoutActive = false;
+  overtimeActive = false; overtimeReady = false;
+  lineupTimeGlobal = 30; jamTime = 2 * 60;
+  updateDisplay();
+
+  /* Ensure the period clock is running! */
+  if (!periodRunning) {
+    periodRunning = true;
+    document.getElementById("periodBtn").textContent = "Pause Period";
+    periodInterval = setInterval(() => {
+      if (periodTime > 0) { periodTime--; updateDisplay(); }
+      else { clearInterval(periodInterval); periodRunning = false; document.getElementById("periodBtn").textContent = "Start Period"; }
+    }, 1000);
+  }
+
+  let lineupTime = 30;
+  jamInterval = setInterval(() => {
+    if (timeout || officialTimeoutActive) return;
+    if (lineupTime > 0) {
+      lineupTime--; lineupTimeGlobal = lineupTime; updateDisplay();
+    } else {
+      clearInterval(jamInterval);
+      inLineup = false; lineupTimeGlobal = null;
+      jamTime = 2 * 60;
+      beginJam();
+    }
+  }, 1000);
+}
+
+/* Go straight to 5s, then start a jam */
+function startFrom5s() {
+  clearInterval(jamInterval);
+  jamRunning = false; inLineup = true;
+  timeout = false; officialTimeoutActive = false;
+  overtimeActive = false; overtimeReady = false;
+  lineupTimeGlobal = 5; jamTime = 2 * 60;
+  updateDisplay();
+
+  /* Ensure the period clock is running! */
+  if (!periodRunning) {
+    periodRunning = true;
+    document.getElementById("periodBtn").textContent = "Pause Period";
+    periodInterval = setInterval(() => {
+      if (periodTime > 0) { periodTime--; updateDisplay(); }
+      else { clearInterval(periodInterval); periodRunning = false; document.getElementById("periodBtn").textContent = "Start Period"; }
+    }, 1000);
+  }
+
+  let lineupTime = 5;
+  jamInterval = setInterval(() => {
+    if (timeout || officialTimeoutActive) return;
+    if (lineupTime > 0) {
+      lineupTime--; lineupTimeGlobal = lineupTime; updateDisplay();
+    } else {
+      clearInterval(jamInterval);
+      inLineup = false; lineupTimeGlobal = null;
+      jamTime = 2 * 60;
+      beginJam();
+    }
+  }, 1000);
+}
+
+/* Go straight to the start of a jam, do not call 5s, do not collect £200 */
+function startFrom2min() {
+  clearInterval(jamInterval);
+  jamRunning = false; inLineup = false;
+  timeout = false; officialTimeoutActive = false;
+  overtimeActive = false; overtimeReady = false;
+  jamTime = 2 * 60;
+  updateDisplay();
+
+  /* Ensure the period clock is running! */
+  if (!periodRunning) {
+    periodRunning = true;
+    document.getElementById("periodBtn").textContent = "Pause Period";
+    periodInterval = setInterval(() => {
+      if (periodTime > 0) { periodTime--; updateDisplay(); }
+      else { clearInterval(periodInterval); periodRunning = false; document.getElementById("periodBtn").textContent = "Start Period"; }
+    }, 1000);
+  }
+
+  beginJam();
+}
+
+
+/* Interval timing */
+function startIntermission() {
+  let mins = parseInt(document.getElementById('intermissionMinutes').value, 10) || 0;
+  if (mins > 59) mins = 59;
+  clearInterval(periodInterval);
+  periodTime = mins * 60;
+  periodRunning = true;
+  periodInterval = setInterval(() => {
+    if (periodTime > 0) { periodTime--; updateDisplay(); }
+    else { clearInterval(periodInterval); periodRunning = false; }
+  }, 1000);
+  updateDisplay();
+}
+
+/* Handles a manual input period time to sync with Jam Timer */
+function confirmPeriodOverride() {
+  const minInput = document.getElementById('overrideMinutes');
+  const secInput = document.getElementById('overrideSeconds');
+
+  let minutes = parseInt(minInput.value, 10);
+  let seconds = parseInt(secInput.value, 10);
+
+  if (isNaN(minutes)) minutes = 0;
+  if (isNaN(seconds)) seconds = 0;
+
+  if (seconds > 59) seconds = 59;
+  if (minutes > 59) minutes = 59;
+
+  periodTime = minutes * 60 + seconds;
+  updateDisplay();
+
+  /* Clear inputs, prevent accidental resetting */
+  minInput.value = '';
+  secInput.value = '';
+}
+/* Handles a manual input jam number. If you've reached the point of using this: RIP */
+function confirmJamNumberOverride() {
+  const jamInput = document.getElementById('overrideJamNumber');
+  const newJam = parseInt(jamInput.value, 10);
+
+  if (!isNaN(newJam) && newJam >= 0) {
+    jamNumber = newJam;
+    updateDisplay();
+  }
+
+  /* Clear inputs, prevent accidental resetting */
+  jamInput.value = '';
+}
+
+
+updateDisplay();
+</script>
+</body>
+</html>
